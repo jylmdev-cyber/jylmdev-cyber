@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 154" role="img" aria-labelledby="title" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+  <title id="title">dashboard-premium-template</title>
+  <rect x="3.5" y="0.5" width="413" height="147" rx="12" fill="#FFFFFF" stroke="#D5DEE9"/>
+  <text x="23" y="36" fill="#0F172A" font-size="18" font-weight="600">dashboard-premium-template</text>
+  <text x="23" y="63" fill="#334155" font-size="15">Plantilla de dashboard con modo oscuro, gráficos y</text>
+  <text x="23" y="85" fill="#334155" font-size="15">tablas dinámicas.</text>
+  <circle cx="28" cy="119" r="5" fill="#06B6D4"/><text x="40" y="124" fill="#526077" font-size="14">Tailwind CSS · Chart.js</text><text x="397" y="124" text-anchor="end" fill="#0E7490" font-size="15" font-weight="600">Ver código →</text>
+</svg>

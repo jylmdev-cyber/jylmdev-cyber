@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts import sync_stack
+from scripts import build_assets, sync_stack
 from scripts.sync_stack import (
     STACK_END,
     STACK_START,
@@ -31,7 +31,8 @@ from scripts.sync_stack import (
     load_token,
     replace_stack_block,
     render_stack_markdown,
-    render_stack_svg,
+    render_languages_card,
+    render_tech_card,
     select_manifests,
 )
 
@@ -119,7 +120,7 @@ class SyncStackTests(unittest.TestCase):
         aggregate.public_repos = 2
         aggregate.private_repos = 1
         markdown = render_stack_markdown(aggregate)
-        svg = render_stack_svg(aggregate)
+        svg = render_languages_card(aggregate) + render_tech_card(aggregate)
         repo = RepoRef(
             owner="jylmdev-cyber",
             name="secret-internal-app",
@@ -133,28 +134,39 @@ class SyncStackTests(unittest.TestCase):
         self.assertNotIn("secret-internal-app", svg)
         self.assertIn("Backend y datos: Django. Automatización: Docker.", markdown)
         self.assertIn("Python 100.0%", markdown)
-        for text in (">Django</text>", ">Docker</text>", ">2 / 1</text>"):
+        for text in (">Django</text>", ">Docker</text>", ">3</text>"):
             self.assertIn(text, svg)
+        self.assertIn("2 repositorios públicos y 1 privados", markdown)
 
-    def test_layers_show_priority_technologies_in_one_row(self) -> None:
-        aggregate = Aggregate()
-        backend = sync_stack.LAYERS[1]
-        for tech in backend.members:
-            aggregate.technologies[tech] = 1
-        aggregate.technologies["Smarty"] = 99
-        self.assertEqual(tuple(sync_stack.layer_techs(aggregate, backend)), backend.priority)
-
-    def test_every_priority_row_fits_and_belongs_to_its_layer(self) -> None:
+    def test_priority_technologies_come_first_and_fit_in_two_lines(self) -> None:
         for layer in sync_stack.LAYERS:
             self.assertLessEqual(set(layer.priority), layer.members)
             aggregate = Aggregate()
-            aggregate.technologies.update(layer.priority)
-            self.assertEqual(tuple(sync_stack.layer_techs(aggregate, layer)), layer.priority)
+            for tech in layer.members:
+                aggregate.technologies[tech] = 1
+            aggregate.technologies["Smarty"] = 99
+            lines = sync_stack.layer_lines(aggregate, layer)
+            self.assertLessEqual(len(lines), 2)
+            shown = tuple(tech for line in lines for tech in line)
+            self.assertEqual(shown[: len(layer.priority)], layer.priority)
 
     def test_undetected_technologies_are_not_shown(self) -> None:
         aggregate = Aggregate()
         aggregate.technologies["Go"] = 1
-        self.assertNotIn("Nuxt", render_stack_svg(aggregate) + render_stack_markdown(aggregate))
+        self.assertNotIn("Nuxt", render_tech_card(aggregate) + render_stack_markdown(aggregate))
+
+    def test_project_cards_match_the_readme(self) -> None:
+        root = sync_stack.repo_root()
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        for project in build_assets.PROJECTS:
+            self.assertIn(f"{project.repo}: {project.summary}", readme)
+            for suffix, theme in (("dark", sync_stack.DARK_THEME), ("light", sync_stack.LIGHT_THEME)):
+                card = root / f"assets/projects/{project.repo}-{suffix}.svg"
+                self.assertEqual(
+                    card.read_text(encoding="utf-8"),
+                    build_assets.render_project(project, theme, root),
+                    "run: python -m scripts.build_assets",
+                )
 
     def test_missing_token_fails_closed(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
@@ -331,12 +343,12 @@ class EndToEndTests(unittest.TestCase):
         code, output = self.run_sync()
         self.assertEqual(code, 0, output)
         readme = self.readme.read_text(encoding="utf-8")
-        self.assertIn("Stack de 3 repositorios", readme)
+        self.assertIn("Lenguajes de 3 repositorios", readme)
         self.assertIn("Frontend: Nuxt", readme)
         self.assertIn("Automatización: GitHub Actions", readme)
         self.assertTrue(readme.startswith("# manual\n") and readme.endswith("\nfooter\n"))
         files = [path for path in self.root.rglob("*") if path.is_file()]
-        self.assertEqual(len(files), 3)
+        self.assertEqual(len(files), 5)
         for text in [output, *(path.read_text(encoding="utf-8") for path in files)]:
             self.assertNotIn("hidden", text)
             self.assertNotIn("open-tool", text)

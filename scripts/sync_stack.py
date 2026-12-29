@@ -2,8 +2,8 @@
 """Aggregate owned GitHub repository stack metrics without leaking private identity.
 
 Reads GH_TOKEN from the environment, inspects languages and key manifests, and
-updates only the README block between STACK markers plus the stack card
-(assets/stack-stats.svg and assets/stack-stats-light.svg).
+updates only the README block between STACK markers plus the stack cards:
+assets/stack-stats*.svg (languages) and assets/stack-tech*.svg (technologies).
 
 Privacy: workflow logs of a public repository are public too, so nothing is ever
 logged per repository, only totals. Output is checked for private identifiers
@@ -30,6 +30,7 @@ import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
+from itertools import chain
 from pathlib import Path
 from threading import Lock
 from typing import Any, Iterable, Mapping, NamedTuple
@@ -814,44 +815,64 @@ def published_techs(aggregate: Aggregate) -> list[str]:
     return techs
 
 
-def layer_techs(aggregate: Aggregate, layer: Layer) -> list[str]:
-    """Technologies of one layer that fit in a single row of the card."""
+def text_width(text: str, font_size: float) -> float:
+    """Estimate a text width; an SVG shown as an image cannot measure its text."""
+
+    def advance(char: str) -> float:
+        if char in "il.,jtfrI ":
+            return 0.29
+        if char in "MWm":
+            return 0.86
+        return 0.65 if char.isupper() else 0.54
+
+    return sum(map(advance, text)) * font_size
+
+
+def layer_lines(aggregate: Aggregate, layer: Layer) -> list[list[str]]:
+    """Technologies of one layer as at most two lines that fit in the card."""
     detected = [tech for tech in published_techs(aggregate) if tech in layer.members]
     ordered = [tech for tech in layer.priority if tech in detected]
     ordered += [tech for tech in detected if tech not in layer.priority]
-    row: list[str] = []
-    right = float(CHIP_X)
-    for tech in ordered[:MAX_CHIPS]:
-        right += chip_width(tech)
-        if right > CARD_X + CARD_INNER:
+    lines: list[list[str]] = []
+    for tech in ordered[:MAX_TECHS]:
+        if lines and text_width(", ".join([*lines[-1], tech, ""]), TECH_SIZE) <= CARD_INNER - 16:
+            lines[-1].append(tech)
+        elif len(lines) < 2:
+            lines.append([tech])
+        else:
             break
-        row.append(tech)
-        right += CHIP_GAP
-    return row
+    return lines
+
+
+def _picture(name: str, alt: str) -> list[str]:
+    return [
+        "<picture>",
+        f'  <source media="(prefers-color-scheme: dark)" srcset="./assets/{name}.svg">',
+        f'  <source media="(prefers-color-scheme: light)" srcset="./assets/{name}-light.svg">',
+        f'  <img alt="{_xml_escape(alt)}" src="./assets/{name}.svg" width="{CARD_WIDTH}">',
+        "</picture>",
+    ]
 
 
 def render_stack_markdown(aggregate: Aggregate) -> str:
-    """The card is an image, so its alt text carries the same information."""
+    """The cards are images, so their alt text carries the same information."""
     languages = ", ".join(f"{name} {share * 100:.1f}%" for name, share in language_shares(aggregate))
     layers = " ".join(
-        f"{layer.title}: {', '.join(techs)}."
+        f"{layer.title}: {', '.join(chain.from_iterable(lines))}."
         for layer in LAYERS
-        if (techs := layer_techs(aggregate, layer))
+        if (lines := layer_lines(aggregate, layer))
     )
-    alt = _xml_escape(f"Stack de {aggregate.repos_analyzed} repositorios. Lenguajes: {languages}. {layers}")
     return "\n".join(
         [
             STACK_START,
             "",
             "<p>",
-            "<picture>",
-            '  <source media="(prefers-color-scheme: dark)" srcset="./assets/stack-stats.svg">',
-            '  <source media="(prefers-color-scheme: light)" srcset="./assets/stack-stats-light.svg">',
-            f'  <img alt="{alt}" src="./assets/stack-stats.svg" width="100%">',
-            "</picture>",
+            *_picture("stack-stats", f"Lenguajes de {aggregate.repos_analyzed} repositorios: {languages}."),
+            *_picture("stack-tech", f"Tecnologías. {layers}"),
             "</p>",
             "",
-            "<sub>Datos agregados de repositorios públicos y privados. Se actualiza cada lunes.</sub>",
+            f"<sub>Datos agregados de {aggregate.public_repos} repositorios públicos y "
+            f"{aggregate.private_repos} privados. Se actualiza cada lunes.</sub>",
             "",
             STACK_END,
         ]
@@ -861,22 +882,46 @@ def render_stack_markdown(aggregate: Aggregate) -> str:
 @dataclass(frozen=True)
 class ChartTheme:
     surface: str
+    panel: str
     border: str
     title: str
     text: str
     muted: str
     other: str
-    chip: str
-    chip_border: str
+    link: str
+    glow: float
 
 
-DARK_THEME = ChartTheme("#0B1220", "#1E293B", "#F8FAFC", "#CBD5E1", "#94A3B8", "#475569", "#111C2E", "#26364D")
-LIGHT_THEME = ChartTheme("#F8FAFC", "#CBD5E1", "#0F172A", "#334155", "#475569", "#94A3B8", "#FFFFFF", "#CBD5E1")
-CARD_WIDTH, CARD_X, CARD_INNER = 860, 28, 804
-BAR_Y, BAR_HEIGHT, BAR_GAP = 112, 14, 2
-COLUMNS = 4
-CHIP_X, CHIP_GAP, CHIP_HEIGHT, ROW_HEIGHT = 164, 8, 29, 52
-MAX_CHIPS = 8
+DARK_THEME = ChartTheme(
+    surface="#0B1220",
+    panel="#111B2D",
+    border="#22304A",
+    title="#F8FAFC",
+    text="#CBD5E1",
+    muted="#94A3B8",
+    other="#475569",
+    link="#22D3EE",
+    glow=0.16,
+)
+LIGHT_THEME = ChartTheme(
+    surface="#FFFFFF",
+    panel="#FFFFFF",
+    border="#D5DEE9",
+    title="#0F172A",
+    text="#334155",
+    muted="#526077",
+    other="#94A3B8",
+    link="#0E7490",
+    glow=0.12,
+)
+FONT = "Segoe UI, Inter, Helvetica, Arial, sans-serif"
+# Two cards plus the space between them fill GitHub's 846px column; on phones they
+# stack and stay readable, which one wide card would not. The transparent gutter
+# keeps cards apart, since Markdown offers no margins.
+CARD_WIDTH, CARD_GUTTER, CARD_PADDING, CARD_HEIGHT = 420, 3, 20, 276
+CARD_INNER = CARD_WIDTH - 2 * CARD_GUTTER - 2 * CARD_PADDING
+BAR_Y, BAR_HEIGHT, BAR_GAP = 104, 14, 2
+MAX_TECHS, TECH_SIZE = 8, 15
 
 
 def language_shares(aggregate: Aggregate) -> list[tuple[str, float]]:
@@ -892,40 +937,39 @@ def language_shares(aggregate: Aggregate) -> list[tuple[str, float]]:
     return shares
 
 
-def chip_width(label: str) -> int:
-    """Estimate the text width at 14px; SVG images cannot measure their text."""
-
-    def advance(char: str) -> float:
-        if char in "il.jtfrI ":
-            return 4.2
-        if char in "MWm":
-            return 11.5
-        return 9.3 if char.isupper() else 7.6
-
-    return round(sum(map(advance, label))) + 26
-
-
-def _render_totals(aggregate: Aggregate, theme: ChartTheme) -> list[str]:
-    totals = (
-        (str(aggregate.repos_analyzed), "repositorios"),
-        (str(len(published_techs(aggregate))), "tecnologías"),
-        (f"{aggregate.public_repos} / {aggregate.private_repos}", "públicos / privados"),
+def _card(title: str, theme: ChartTheme, body: Iterable[str]) -> str:
+    return "\n".join(
+        [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CARD_WIDTH} {CARD_HEIGHT + 2 * CARD_GUTTER}" '
+            f'role="img" aria-labelledby="title" font-family="{FONT}">',
+            f'  <title id="title">{title}</title>',
+            f'  <rect x="{CARD_GUTTER + 0.5}" y="0.5" width="{CARD_WIDTH - 2 * CARD_GUTTER - 1}" '
+            f'height="{CARD_HEIGHT - 1}" rx="12" fill="{theme.surface}" stroke="{theme.border}"/>',
+            f'  <g transform="translate({CARD_GUTTER + CARD_PADDING} 0)">',
+            *[f"    {part}" for part in body],
+            "  </g>",
+            "</svg>",
+            "",
+        ]
     )
-    parts: list[str] = []
+
+
+def render_languages_card(aggregate: Aggregate, theme: ChartTheme = DARK_THEME) -> str:
+    half = CARD_INNER // 2
+    body: list[str] = []
+    totals = (
+        (aggregate.repos_analyzed, "repositorios"),
+        (len(published_techs(aggregate)), "tecnologías"),
+    )
     for index, (value, label) in enumerate(totals):
-        x = CARD_X + index * (CARD_INNER // COLUMNS)
-        parts.append(
-            f'<text x="{x}" y="62" fill="{theme.title}" font-size="32" font-weight="700">{value}</text>'
-            f'<text x="{x}" y="86" fill="{theme.muted}" font-size="14">{label}</text>'
+        body.append(
+            f'<text x="{index * half}" y="50" fill="{theme.title}" font-size="34" font-weight="700" '
+            f'letter-spacing="-0.5">{value}</text>'
+            f'<text x="{index * half}" y="76" fill="{theme.muted}" font-size="15">{label}</text>'
         )
-    return parts
-
-
-def _render_languages(
-    shares: list[tuple[str, float]], theme: ChartTheme
-) -> tuple[list[str], list[str]]:
+    shares = language_shares(aggregate)
     drawable = CARD_INNER - BAR_GAP * max(len(shares) - 1, 0)
-    x = float(CARD_X)
+    x = 0.0
     bars: list[str] = []
     legend: list[str] = []
     for index, (name, share) in enumerate(shares):
@@ -935,72 +979,47 @@ def _render_languages(
             f'<rect x="{x:.1f}" y="{BAR_Y}" width="{width:.1f}" height="{BAR_HEIGHT}" fill="{color}"/>'
         )
         x += width + BAR_GAP
-        left = CARD_X + (index % COLUMNS) * (CARD_INNER // COLUMNS)
-        base = 158 + (index // COLUMNS) * 26
+        column, row = divmod(index, 4)
+        left, base = column * (half + 10), 154 + row * 31
         legend.append(
             f'<circle cx="{left + 5}" cy="{base - 5}" r="5" fill="{color}"/>'
-            f'<text x="{left + 18}" y="{base}" fill="{theme.text}" font-size="14">{_xml_escape(name)} '
-            f'<tspan fill="{theme.muted}">{share * 100:.1f}%</tspan></text>'
+            f'<text x="{left + 18}" y="{base}" fill="{theme.text}" font-size="15">{_xml_escape(name)}</text>'
+            f'<text x="{left + half - 14}" y="{base}" text-anchor="end" fill="{theme.muted}" '
+            f'font-size="15">{share * 100:.1f}%</text>'
         )
-    return bars, legend
-
-
-def _render_layer(layer: Layer, techs: list[str], top: int, theme: ChartTheme) -> list[str]:
-    parts = [
-        f'<rect x="{CARD_X}" y="{top}" width="3" height="18" rx="1.5" fill="{layer.color}"/>'
-        f'<text x="{CARD_X + 12}" y="{top + 14}" fill="{theme.title}" font-size="15" '
-        f'font-weight="600">{_xml_escape(layer.title)}</text>'
+    body += [
+        "<style>",
+        "  .bar { animation: grow 1.2s ease-out both; }",
+        "  @keyframes grow { from { transform: scaleX(0); } }",
+        "  @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }",
+        "</style>",
+        f'<clipPath id="track"><rect y="{BAR_Y}" width="{CARD_INNER}" height="{BAR_HEIGHT}" rx="7"/></clipPath>',
+        f'<g clip-path="url(#track)"><g class="bar">{"".join(bars)}</g></g>',
+        *legend,
     ]
-    x, y = CHIP_X, top - 6
-    for tech in techs:
-        width = chip_width(tech)
-        parts.append(
-            f'<rect x="{x}.5" y="{y}.5" width="{width}" height="{CHIP_HEIGHT}" rx="8" '
-            f'fill="{theme.chip}" stroke="{theme.chip_border}"/>'
-            f'<text x="{x + width / 2 + 0.5:.1f}" y="{y + 20}" text-anchor="middle" fill="{theme.text}" '
-            f'font-size="14">{_xml_escape(tech)}</text>'
-        )
-        x += width + CHIP_GAP
-    return parts
+    return _card("Lenguajes de los repositorios propios", theme, body)
 
 
-def render_stack_svg(aggregate: Aggregate, theme: ChartTheme = DARK_THEME) -> str:
-    shares = language_shares(aggregate)
-    bars, legend = _render_languages(shares, theme)
-    divider = 176 + 26 * (max(len(shares) - 1, 0) // COLUMNS)
-    top = divider + 24
-    layers: list[str] = []
+def render_tech_card(aggregate: Aggregate, theme: ChartTheme = DARK_THEME) -> str:
+    body: list[str] = []
+    top = 24
     for layer in LAYERS:
-        techs = layer_techs(aggregate, layer)
-        if techs:
-            layers += _render_layer(layer, techs, top, theme)
-            top += ROW_HEIGHT
-    height = top - 6
-    return "\n".join(
-        [
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CARD_WIDTH} {height}" role="img" '
-            'aria-labelledby="title" font-family="Segoe UI, Inter, Arial, sans-serif">',
-            '  <title id="title">Stack agregado de repositorios propios</title>',
-            "  <style>",
-            f"    .bar {{ transform-origin: {CARD_X}px 0; animation: grow 1.2s ease-out both; }}",
-            "    @keyframes grow { from { transform: scaleX(0); } }",
-            "    @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }",
-            "  </style>",
-            f'  <clipPath id="track"><rect x="{CARD_X}" y="{BAR_Y}" width="{CARD_INNER}" '
-            f'height="{BAR_HEIGHT}" rx="7"/></clipPath>',
-            f'  <rect x="0.5" y="0.5" width="{CARD_WIDTH - 1}" height="{height - 1}" rx="16" '
-            f'fill="{theme.surface}" stroke="{theme.border}"/>',
-            *[f"  {part}" for part in _render_totals(aggregate, theme)],
-            '  <g clip-path="url(#track)"><g class="bar">',
-            *[f"    {bar}" for bar in bars],
-            "  </g></g>",
-            *[f"  {item}" for item in legend],
-            f'  <path d="M{CARD_X} {divider}.5H{CARD_X + CARD_INNER}" stroke="{theme.border}"/>',
-            *[f"  {part}" for part in layers],
-            "</svg>",
-            "",
-        ]
-    )
+        lines = layer_lines(aggregate, layer)
+        if not lines:
+            continue
+        body.append(
+            f'<rect y="{top}" width="4" height="66" rx="2" fill="{layer.color}"/>'
+            f'<text x="16" y="{top + 14}" fill="{theme.title}" font-size="16" '
+            f'font-weight="600">{_xml_escape(layer.title)}</text>'
+        )
+        for index, techs in enumerate(lines):
+            line = ", ".join(techs) + ("," if index < len(lines) - 1 else "")
+            body.append(
+                f'<text x="16" y="{top + 39 + index * 22}" fill="{theme.text}" '
+                f'font-size="{TECH_SIZE}">{_xml_escape(line)}</text>'
+            )
+        top += 84
+    return _card("Tecnologías por capa", theme, body)
 
 
 def _identifier_pattern(ident: str) -> re.Pattern[str]:
@@ -1090,8 +1109,10 @@ def main() -> int:
         readme = readme_path.read_text(encoding="utf-8")
         outputs = {
             readme_path: replace_stack_block(readme, render_stack_markdown(aggregate)),
-            root / "assets" / "stack-stats.svg": render_stack_svg(aggregate, DARK_THEME),
-            root / "assets" / "stack-stats-light.svg": render_stack_svg(aggregate, LIGHT_THEME),
+            root / "assets/stack-stats.svg": render_languages_card(aggregate, DARK_THEME),
+            root / "assets/stack-stats-light.svg": render_languages_card(aggregate, LIGHT_THEME),
+            root / "assets/stack-tech.svg": render_tech_card(aggregate, DARK_THEME),
+            root / "assets/stack-tech-light.svg": render_tech_card(aggregate, LIGHT_THEME),
         }
         # Check everything before writing anything.
         for content in outputs.values():

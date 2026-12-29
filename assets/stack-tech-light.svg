@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 282" role="img" aria-labelledby="title" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+  <title id="title">Tecnologías por capa</title>
+  <rect x="3.5" y="0.5" width="413" height="275" rx="12" fill="#FFFFFF" stroke="#D5DEE9"/>
+  <g transform="translate(23 0)">
+    <rect y="24" width="4" height="66" rx="2" fill="#06B6D4"/><text x="16" y="38" fill="#0F172A" font-size="16" font-weight="600">Frontend</text>
+    <text x="16" y="63" fill="#334155" font-size="15">Nuxt, Vue 3, TypeScript, Tailwind CSS, React,</text>
+    <text x="16" y="85" fill="#334155" font-size="15">Next.js, Astro, Chart.js</text>
+    <rect y="108" width="4" height="66" rx="2" fill="#10B981"/><text x="16" y="122" fill="#0F172A" font-size="16" font-weight="600">Backend y datos</text>
+    <text x="16" y="147" fill="#334155" font-size="15">Python, Django, Node.js, Go, C#, PostgreSQL,</text>
+    <text x="16" y="169" fill="#334155" font-size="15">Redis, Prisma</text>
+    <rect y="192" width="4" height="66" rx="2" fill="#3B82F6"/><text x="16" y="206" fill="#0F172A" font-size="16" font-weight="600">Automatización</text>
+    <text x="16" y="231" fill="#334155" font-size="15">Docker, GitHub Actions, PyInstaller, FFmpeg, Excel,</text>
+    <text x="16" y="253" fill="#334155" font-size="15">PDF, Nginx, Shell</text>
+  </g>
+</svg>

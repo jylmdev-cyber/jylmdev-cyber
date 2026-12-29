@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 154" role="img" aria-labelledby="title" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+  <title id="title">combiner-csv-excel-pro</title>
+  <rect x="3.5" y="0.5" width="413" height="147" rx="12" fill="#0B1220" stroke="#22304A"/>
+  <text x="23" y="36" fill="#F8FAFC" font-size="18" font-weight="600">combiner-csv-excel-pro</text>
+  <text x="23" y="63" fill="#CBD5E1" font-size="15">Combina archivos CSV y Excel de forma automática.</text>
+  <circle cx="28" cy="119" r="5" fill="#3B82F6"/><text x="40" y="124" fill="#94A3B8" font-size="14">Python</text><text x="397" y="124" text-anchor="end" fill="#22D3EE" font-size="15" font-weight="600">Ver código →</text>
+</svg>

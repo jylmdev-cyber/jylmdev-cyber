@@ -37,7 +37,7 @@ jobs:
 
       - name: Commit aggregated metrics
         run: |
-          git add README.md assets/stack-stats.svg assets/stack-stats-light.svg
+          git add README.md assets/stack-*.svg
           if git diff --cached --quiet; then
             echo "No stack changes to commit."
             exit 0

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 154" role="img" aria-labelledby="title" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+  <title id="title">django-modular-base-v2</title>
+  <rect x="3.5" y="0.5" width="413" height="147" rx="12" fill="#FFFFFF" stroke="#D5DEE9"/>
+  <text x="23" y="36" fill="#0F172A" font-size="18" font-weight="600">django-modular-base-v2</text>
+  <text x="23" y="63" fill="#334155" font-size="15">Base modular para empezar aplicaciones Django.</text>
+  <circle cx="28" cy="119" r="5" fill="#10B981"/><text x="40" y="124" fill="#526077" font-size="14">Django</text><text x="397" y="124" text-anchor="end" fill="#0E7490" font-size="15" font-weight="600">Ver código →</text>
+</svg>
