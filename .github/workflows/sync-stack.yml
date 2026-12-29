@@ -1,0 +1,48 @@
+name: Sync stack
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-stack
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Aggregate stack metrics
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Sync aggregated stack
+        env:
+          GH_TOKEN: ${{ secrets.PROFILE_METRICS_TOKEN }}
+          GITHUB_OWNER: jylmdev-cyber
+          EXCLUDE_FORKS: "true"
+        run: python scripts/sync_stack.py
+
+      - name: Commit aggregated metrics
+        run: |
+          git add README.md assets/stack-stats.svg assets/stack-stats-light.svg
+          if git diff --cached --quiet; then
+            echo "No stack changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: refresh aggregated stack metrics"
+          git push
