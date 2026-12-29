@@ -65,7 +65,7 @@ Construyo aplicaciones web con **Nuxt, Vue, Go y Django**, y automatizo procesos
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/stack-stats.svg">
   <source media="(prefers-color-scheme: light)" srcset="./assets/stack-stats-light.svg">
-  <img alt="Stack de 78 repositorios. Lenguajes: TypeScript 25.9%, Python 18.2%, Vue 15.1%, HTML 13.7%, C# 13.6%, JavaScript 2.9%, Otros 10.6%. Frontend: Nuxt, Vue 3, TypeScript, Tailwind CSS, React, Next.js, Astro, Chart.js. Backend y datos: Python, Django, Node.js, Go, C#, PostgreSQL, Redis, Prisma. Automatización: Docker, GitHub Actions, PyInstaller, FFmpeg, Excel, PDF, Nginx, Shell." src="./assets/stack-stats.svg" width="100%">
+  <img alt="Stack de 78 repositorios. Lenguajes: TypeScript 25.9%, Python 18.3%, Vue 15.1%, HTML 13.7%, C# 13.6%, JavaScript 2.9%, Otros 10.6%. Frontend: Nuxt, Vue 3, TypeScript, Tailwind CSS, React, Next.js, Astro, Chart.js. Backend y datos: Python, Django, Node.js, Go, C#, PostgreSQL, Redis, Prisma. Automatización: Docker, GitHub Actions, PyInstaller, FFmpeg, Excel, PDF, Nginx, Shell." src="./assets/stack-stats.svg" width="100%">
 </picture>
 </p>
 
