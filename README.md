@@ -8,6 +8,8 @@
 
 Construyo aplicaciones web con **Nuxt, Vue, Go y Django**, y automatizo procesos con Docker, GitHub Actions y generación de PDF y Excel.
 
+**Contacto:** [jylmdev@gmail.com](mailto:jylmdev@gmail.com)
+
 ## Proyectos
 
 <p>
